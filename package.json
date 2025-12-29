@@ -1,7 +1,7 @@
 {
-  "name": "timestyle-bb-pebble",
-  "author": "Peyot",
-  "version": "1.1.0",
+  "name": "high-legibility-pebble",
+  "author": "PiercarloSlavazza",
+  "version": "1.0.0",
   "keywords": [
     "pebble-watchface"
   ],
@@ -10,8 +10,8 @@
     "pebble-fctx": "^1.6.2"
   },
   "pebble": {
-    "displayName": "TimeStyle BB",
-    "uuid": "bc612aa2-61f0-4abf-ad2d-0846efc4afa3",
+    "displayName": "High Legibility",
+    "uuid": "1789E065-5361-4EC6-9843-AB07DAC5E3FC",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
