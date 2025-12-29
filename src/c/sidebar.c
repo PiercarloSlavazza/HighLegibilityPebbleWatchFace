@@ -3,8 +3,34 @@
 #include "settings.h"
 #include "weather.h"
 #include "sidebar.h"
-#include "sidebar_widgets.h"
+// sidebar_widgets.h no longer used (only battery)
 #include "util.h"
+// Simplified sidebar: only battery percentage in bold
+static void updateBatterySidebar(Layer *l, GContext* ctx) {
+  GRect bounds = layer_get_bounds(l);
+  // background
+  graphics_context_set_fill_color(ctx, globalSettings.sidebarColor);
+  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
+  // battery percent
+  BatteryChargeState chargeState = battery_state_service_peek();
+  uint8_t pct = (chargeState.charge_percent > 0) ? chargeState.charge_percent : 5;
+  static char buf[6];
+  snprintf(buf, sizeof(buf), "%d%%", pct);
+  graphics_context_set_text_color(ctx, globalSettings.sidebarTextColor);
+  GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  // center text vertically and horizontally
+  GRect textBox = GRect(0,
+                       (bounds.size.h - 24) / 2,
+                       bounds.size.w,
+                       24);
+  graphics_draw_text(ctx,
+                     buf,
+                     font,
+                     textBox,
+                     GTextOverflowModeFill,
+                     GTextAlignmentCenter,
+                     NULL);
+}
 
 #define V_PADDING_DEFAULT 8
 #define V_PADDING_COMPACT 4
@@ -195,19 +221,13 @@ static void updateRoundSidebarTop(Layer *l, GContext* ctx) {
 }
 
 static void updateRoundSidebar1(Layer *l, GContext* ctx) {
-  if(globalSettings.sidebarLocation == RIGHT || globalSettings.sidebarLocation == LEFT) {
-    updateRoundSidebarLeft(l, ctx);
-  } else if(globalSettings.sidebarLocation == BOTTOM || globalSettings.sidebarLocation == TOP) {
-    updateRoundSidebarTop(l, ctx);
-  }
+  // Only show battery percentage
+  updateBatterySidebar(l, ctx);
 }
 
 static void updateRoundSidebar2(Layer *l, GContext* ctx) {
-  if(globalSettings.sidebarLocation == RIGHT || globalSettings.sidebarLocation == LEFT) {
-    updateRoundSidebarRight(l, ctx);
-  } else if(globalSettings.sidebarLocation == BOTTOM || globalSettings.sidebarLocation == TOP) {
-    updateRoundSidebarBottom(l, ctx);
-  }
+  // Only show battery percentage
+  updateBatterySidebar(l, ctx);
 }
 
 #else
@@ -227,127 +247,8 @@ static GRect getRectSidebarBounds(void) {
 }
 
 static void updateRectSidebar(Layer *l, GContext* ctx) {
-  GRect bounds = layer_get_bounds(l);
-
-  // this ends up being zero on every rectangular platform besides emery
-  SidebarWidgets_xOffset = RECT_WIDGETS_XOFFSET;
-
-  graphics_context_set_fill_color(ctx, globalSettings.sidebarColor);
-  graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-
-  graphics_context_set_text_color(ctx, globalSettings.sidebarTextColor);
-
-  // if the pebble is disconnected, show the disconnect icon
-  bool showDisconnectIcon = false;
-  bool showAutoBattery = isAutoBatteryShown();
-  int widget_to_replace = -1;
-
-  // if the pebble is disconnected and activated, show the disconnect icon
-  if(globalSettings.activateDisconnectIcon) {
-    showDisconnectIcon = !bluetooth_connection_service_peek();
-  }
-
-  SidebarWidget displayWidgets[4];
-
-  displayWidgets[0] = getSidebarWidgetByType(globalSettings.widgets[0]);
-  displayWidgets[1] = getSidebarWidgetByType(globalSettings.widgets[1]);
-  displayWidgets[2] = getSidebarWidgetByType(globalSettings.widgets[2]);
-  if(globalSettings.sidebarLocation == BOTTOM || globalSettings.sidebarLocation == TOP) {
-    displayWidgets[3] = getSidebarWidgetByType(globalSettings.widgets[3]);
-  }
-
-  // do we need to replace a widget?
-  // if so, determine which widget should be replaced
-  if(showAutoBattery || showDisconnectIcon) {
-    widget_to_replace = getReplacableWidget();
-
-    if(showAutoBattery) {
-      displayWidgets[widget_to_replace] = getSidebarWidgetByType(BATTERY_METER);
-    } else { // showDisconnectIcon
-      displayWidgets[widget_to_replace] = getSidebarWidgetByType(BLUETOOTH_DISCONNECT);
-    }
-  }
-
-  int v_padding;
-  int middleWidgetPos;
-
-  if(globalSettings.sidebarLocation == BOTTOM || globalSettings.sidebarLocation == TOP) {
-    // calculate the three horizontal widget positions
-    middleWidgetPos = (bounds.size.w - ACTION_BAR_WIDTH) / 2;
-    int rightWidgetPos = bounds.size.w - H_PADDING_DEFAULT - ACTION_BAR_WIDTH;
-
-    // use compact mode and fixed height for bottom and top widget
-    SidebarWidgets_useCompactMode = true;
-    SidebarWidgets_fixedHeight = true;
-
-    // draw the widgets
-    v_padding= (HORIZONTAL_BAR_HEIGHT - displayWidgets[0].getHeight()) / 2;
-    displayWidgets[0].draw(ctx, H_PADDING_DEFAULT, v_padding);
-
-    if(globalSettings.widgets[3] == EMPTY && widget_to_replace != 3) {
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[1].getHeight()) / 2;
-      displayWidgets[1].draw(ctx, middleWidgetPos, v_padding);
-
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[2].getHeight()) / 2;
-      displayWidgets[2].draw(ctx, rightWidgetPos, v_padding);
-    }else if(globalSettings.widgets[2] == EMPTY) {
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[1].getHeight()) / 2;
-      displayWidgets[1].draw(ctx, middleWidgetPos, v_padding);
-
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[3].getHeight()) / 2;
-      displayWidgets[3].draw(ctx, rightWidgetPos, v_padding);
-    }else if(globalSettings.widgets[1] == EMPTY) {
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[2].getHeight()) / 2;
-      displayWidgets[2].draw(ctx, middleWidgetPos, v_padding);
-
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[3].getHeight()) / 2;
-      displayWidgets[3].draw(ctx, rightWidgetPos, v_padding);
-    } else { // we have 4 widgets
-
-      // middle position 1
-      middleWidgetPos = (bounds.size.w - 5 * H_PADDING_DEFAULT) / 4 + 2 * H_PADDING_DEFAULT;
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[1].getHeight()) / 2;
-      displayWidgets[1].draw(ctx, middleWidgetPos, v_padding);
-
-      // middle position 2
-      middleWidgetPos = (bounds.size.w - 5 * H_PADDING_DEFAULT) / 2 + 3 * H_PADDING_DEFAULT;
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[2].getHeight()) / 2;
-      displayWidgets[2].draw(ctx, middleWidgetPos, v_padding);
-
-      v_padding = (HORIZONTAL_BAR_HEIGHT - displayWidgets[3].getHeight()) / 2;
-      displayWidgets[3].draw(ctx, rightWidgetPos, v_padding);
-    }
-  } else if(globalSettings.sidebarLocation == LEFT || globalSettings.sidebarLocation == RIGHT) {
-    GRect unobstructed_bounds = layer_get_unobstructed_bounds(l);
-
-    // if the widgets are too tall, enable "compact mode"
-    int compact_mode_threshold = unobstructed_bounds.size.h - V_PADDING_DEFAULT * 2 - 3;
-    v_padding = V_PADDING_DEFAULT;
-
-    SidebarWidgets_useCompactMode = false; // ensure that we compare the non-compacted heights
-    SidebarWidgets_fixedHeight = false;
-    int totalHeight = displayWidgets[0].getHeight() + displayWidgets[1].getHeight() + displayWidgets[2].getHeight();
-    SidebarWidgets_useCompactMode = (totalHeight > compact_mode_threshold);
-    // printf("Total Height: %i, Threshold: %i", totalHeight, compact_mode_threshold);
-
-    // now that they have been compacted, check if they fit a second time,
-    // if they still don't fit, we can reduce padding
-    totalHeight = displayWidgets[0].getHeight() + displayWidgets[1].getHeight() + displayWidgets[2].getHeight();
-
-    if(totalHeight > compact_mode_threshold) {
-      v_padding = V_PADDING_COMPACT;
-    }
-
-    // draw the widgets
-    int lowerWidgetPos = unobstructed_bounds.size.h - v_padding - displayWidgets[2].getHeight();
-    displayWidgets[0].draw(ctx, 0, v_padding);
-
-    // vertically center the middle widget using MATH
-    middleWidgetPos = ((lowerWidgetPos - displayWidgets[1].getHeight()) + (v_padding + displayWidgets[0].getHeight())) / 2;
-    displayWidgets[1].draw(ctx, 0, middleWidgetPos);
-
-    displayWidgets[2].draw(ctx, 0, lowerWidgetPos);
-  }
+  // Only show battery percentage
+  updateBatterySidebar(l, ctx);
 }
 #endif
 
@@ -374,11 +275,12 @@ void Sidebar_init(Window* window) {
   #ifdef PBL_ROUND
     sidebarLayer2 = layer_create(bounds2);
     layer_add_child(window_get_root_layer(window), sidebarLayer2);
-
-    layer_set_update_proc(sidebarLayer, updateRoundSidebar1);
-    layer_set_update_proc(sidebarLayer2, updateRoundSidebar2);
+    // both layers draw only battery percentage
+    layer_set_update_proc(sidebarLayer, updateBatterySidebar);
+    layer_set_update_proc(sidebarLayer2, updateBatterySidebar);
   #else
-    layer_set_update_proc(sidebarLayer, updateRectSidebar);
+    // draw only battery percentage
+    layer_set_update_proc(sidebarLayer, updateBatterySidebar);
   #endif
 }
 

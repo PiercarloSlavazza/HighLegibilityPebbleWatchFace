@@ -44,10 +44,11 @@ void time_date_update(void) {
   time(&rawTime);
   time_info = localtime(&rawTime);
 
+  // Always display hours with two digits (leading zero)
   if (clock_is_24h_style()) {
-    strftime(time_date_hours, sizeof(time_date_hours), (globalSettings.showLeadingZero) ? "%H" : "%k", time_info);
+    strftime(time_date_hours, sizeof(time_date_hours), "%H", time_info);
   } else {
-    strftime(time_date_hours, sizeof(time_date_hours), (globalSettings.showLeadingZero) ? "%I" : "%l", time_info);
+    strftime(time_date_hours, sizeof(time_date_hours), "%I", time_info);
   }
 
   if(time_date_hours[0] == ' ' && globalSettings.centerTime) {

@@ -234,94 +234,35 @@ static void EmptyWidget_draw(GContext* ctx, int xPosition, int yPosition) {
 static int BatteryMeter_getHeight(void) {
   BatteryChargeState chargeState = battery_state_service_peek();
 
-  if(SidebarWidgets_fixedHeight) {
+  if (SidebarWidgets_fixedHeight) {
     return FIXED_WIDGET_HEIGHT;
-  } else if(chargeState.is_charging || !globalSettings.showBatteryPct) {
-    return 14; // graphic only height
   } else {
-    return (globalSettings.useLargeFonts) ? 33 : 27; // heights with text
+    // Always accommodate large battery percentage text
+    return 33;
   }
 }
 
 static void BatteryMeter_draw(GContext* ctx, int xPosition, int yPosition) {
 
+  // Only show battery percentage in large font, no icon or bar
   BatteryChargeState chargeState = battery_state_service_peek();
   uint8_t battery_percent = (chargeState.charge_percent > 0) ? chargeState.charge_percent : 5;
-
   char batteryString[6];
-  int batteryPositionY = yPosition;
-
-  if(SidebarWidgets_fixedHeight){
-    if(!globalSettings.showBatteryPct || chargeState.is_charging) {
-      batteryPositionY += (FIXED_WIDGET_HEIGHT / 2) - 12;
-    } else {
-      batteryPositionY += 3;
-    }
-  } else {
-    // correct for vertical empty space on battery icon
-    batteryPositionY -= 5;
-  }
-
-  if (batteryImage) {
-    util_image_draw(ctx, batteryImage, xPosition + 3 + SidebarWidgets_xOffset, batteryPositionY);
-  }
-
-  if(chargeState.is_charging) {
-    if(batteryChargeImage) {
-      // the charge "bolt" icon uses inverted colors
-      util_image_draw_inverted_color(ctx, batteryChargeImage, xPosition + 3 + SidebarWidgets_xOffset, batteryPositionY);
-    }
-  } else {
-
-    int width = roundf(18 * battery_percent / 100.0f);
-
-    graphics_context_set_fill_color(ctx, globalSettings.iconStrokeColor);
-
-    #ifdef PBL_COLOR
-      if(battery_percent <= 20) {
-        graphics_context_set_fill_color(ctx, GColorRed);
-      }
-    #endif
-
-    graphics_fill_rect(ctx, GRect(xPosition + 6 + SidebarWidgets_xOffset, 8 + batteryPositionY, width, 8), 0, GCornerNone);
-  }
-
-  // never show battery % while charging, because of this issue:
-  // https://github.com/freakified/TimeStylePebble/issues/11
-  if(globalSettings.showBatteryPct && !chargeState.is_charging) {
-    int textOffsetY;
-    GFont batteryFont;
-
-    if(!globalSettings.useLargeFonts) {
-      batteryFont = smSidebarFont;
-      if(SidebarWidgets_fixedHeight) {
-        textOffsetY = 25;
-      } else {
-        textOffsetY = 18;
-      }
-
-      // put the percent sign on the opposite side if turkish
-      snprintf(batteryString, sizeof(batteryString),
-               (globalSettings.languageId == LANGUAGE_TR) ? "%%%d" : "%d%%",
-               battery_percent);
-    } else {
-      batteryFont = lgSidebarFont;
-      if(SidebarWidgets_fixedHeight) {
-        textOffsetY = 18;
-      } else {
-        textOffsetY = 14;
-      }
-
-      snprintf(batteryString, sizeof(batteryString), "%d", battery_percent);
-    }
-    graphics_draw_text(ctx,
-                       batteryString,
-                       batteryFont,
-                       GRect(xPosition - 4 + SidebarWidgets_xOffset, textOffsetY + batteryPositionY, 38, 20),
-                       GTextOverflowModeFill,
-                       GTextAlignmentCenter,
-                       NULL);
-  }
+  snprintf(batteryString, sizeof(batteryString), "%d%%", battery_percent);
+  GFont batteryFont = lgSidebarFont;
+  int widgetHeight = BatteryMeter_getHeight();
+  int fontHeight = 24; // approx height of lgSidebarFont
+  int yOffset = (widgetHeight - fontHeight) / 2;
+  graphics_draw_text(ctx,
+                     batteryString,
+                     batteryFont,
+                     GRect(xPosition - 4 + SidebarWidgets_xOffset,
+                           yPosition + yOffset,
+                           38,
+                           fontHeight),
+                     GTextOverflowModeFill,
+                     GTextAlignmentCenter,
+                     NULL);
 }
 
 /********** current date widget **********/
