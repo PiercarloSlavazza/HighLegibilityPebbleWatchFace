@@ -1,6 +1,7 @@
 ﻿#include <pebble.h>
 #include <pebble-fctx/fctx.h>
 #include <pebble-fctx/ffont.h>
+#include <stdio.h>
 #include "clock_area.h"
 #include "settings.h"
 #include "time_date.h"
@@ -25,6 +26,7 @@ static GRect screen_rect;
 static uint8_t prev_clockFontId;
 
 // "private" functions
+static void update_original_clock_area_layer(Layer *l, GContext* ctx, FContext* fctx) __attribute__((unused));
 static void update_original_clock_area_layer(Layer *l, GContext* ctx, FContext* fctx) {
   // check layer bounds
   GRect bounds;
@@ -40,6 +42,7 @@ static void update_original_clock_area_layer(Layer *l, GContext* ctx, FContext* 
 
   // avenir + avenir bold metrics
   int v_padding = bounds.size.h / 16;
+  (void)v_padding;
   int h_adjust = 0;
   int v_adjust = 0;
 
@@ -74,30 +77,33 @@ static void update_original_clock_area_layer(Layer *l, GContext* ctx, FContext* 
     }
   #endif
 
+  // center the two-line time vertically
   FPoint time_pos;
-
-  // draw hours
+  int half = bounds.size.h / 2 + v_adjust;
+  // draw hours above center
   time_pos.x = INT_TO_FIXED(bounds.size.w / 2 + h_adjust);
-  time_pos.y = INT_TO_FIXED(v_padding + v_adjust);
+  time_pos.y = INT_TO_FIXED(half - font_size / 2);
   fctx_begin_fill(fctx);
   fctx_set_offset(fctx, time_pos);
   fctx_set_text_em_height(fctx, hours_font, font_size);
-  fctx_draw_string(fctx, time_date_hours, hours_font, GTextAlignmentCenter, FTextAnchorTop);
+  fctx_draw_string(fctx, time_date_hours, hours_font, GTextAlignmentCenter, FTextAnchorMiddle);
   fctx_end_fill(fctx);
 
-  //draw minutes
-  time_pos.y = INT_TO_FIXED(bounds.size.h - v_padding + v_adjust);
+  // draw minutes below center
+  time_pos.x = INT_TO_FIXED(bounds.size.w / 2 + h_adjust);
+  time_pos.y = INT_TO_FIXED(half + font_size / 2);
   fctx_begin_fill(fctx);
   fctx_set_offset(fctx, time_pos);
   fctx_set_text_em_height(fctx, minutes_font, font_size);
-  fctx_draw_string(fctx, time_date_minutes, minutes_font, GTextAlignmentCenter, FTextAnchorBaseline);
+  fctx_draw_string(fctx, time_date_minutes, minutes_font, GTextAlignmentCenter, FTextAnchorMiddle);
   fctx_end_fill(fctx);
 }
 
 #ifndef PBL_ROUND
+static void update_clock_and_date_area_layer(Layer *l, GContext* ctx, FContext* fctx) __attribute__((unused));
 static void update_clock_and_date_area_layer(Layer *l, GContext* ctx, FContext* fctx) {
-  // check layer bounds
-  GRect fullscreen_bounds = layer_get_bounds(l);
+  // get unobstructed bounds to center vertically in available area
+  GRect fullscreen_bounds = layer_get_unobstructed_bounds(l);
 
   // calculate font size
   int font_size = fullscreen_bounds.size.h / 3;
@@ -121,14 +127,6 @@ static void update_clock_and_date_area_layer(Layer *l, GContext* ctx, FContext* 
     #endif
   }
 
-  // for rectangular watches, adjust X position based on sidebar position
-  if(globalSettings.sidebarLocation == BOTTOM) {
-    v_adjust -= 3;
-  } else {
-    GRect unobstructed_bounds = layer_get_unobstructed_bounds(l);
-    int16_t obstruction_height = fullscreen_bounds.size.h - unobstructed_bounds.size.h;
-    v_adjust += FIXED_WIDGET_HEIGHT - obstruction_height - 3;
-  }
 
   int h_middle = fullscreen_bounds.size.w / 2;
   int h_colon_margin = 7;
@@ -157,29 +155,29 @@ static void update_clock_and_date_area_layer(Layer *l, GContext* ctx, FContext* 
   }
 
   if(globalSettings.centerTime == false || globalSettings.clockFontId == FONT_SETTING_BOLD_H || globalSettings.clockFontId == FONT_SETTING_BOLD_M) {
-    // draw hours
+    // draw hours centered vertically
     time_pos.x = INT_TO_FIXED(h_middle - h_colon_margin + h_adjust);
-    time_pos.y = INT_TO_FIXED(3 * v_padding + v_adjust);
+    time_pos.y = INT_TO_FIXED(fullscreen_bounds.size.h / 2 + v_adjust);
     fctx_begin_fill(fctx);
     fctx_set_offset(fctx, time_pos);
     fctx_set_text_em_height(fctx, hours_font, font_size);
-    fctx_draw_string(fctx, time_date_hours, hours_font, GTextAlignmentRight, FTextAnchorTop);
+    fctx_draw_string(fctx, time_date_hours, hours_font, GTextAlignmentRight, FTextAnchorMiddle);
     fctx_end_fill(fctx);
 
-    //draw ":"
+    // draw colon centered vertically
     time_pos.x = INT_TO_FIXED(h_middle - 1);
     fctx_begin_fill(fctx);
     fctx_set_offset(fctx, time_pos);
     fctx_set_text_em_height(fctx, colon_font, font_size);
-    fctx_draw_string(fctx, ":", colon_font, GTextAlignmentCenter, FTextAnchorTop);
+    fctx_draw_string(fctx, ":", colon_font, GTextAlignmentCenter, FTextAnchorMiddle);
     fctx_end_fill(fctx);
 
-    //draw minutes
+    // draw minutes centered vertically
     time_pos.x = INT_TO_FIXED(h_middle + h_colon_margin + h_adjust);
     fctx_begin_fill(fctx);
     fctx_set_offset(fctx, time_pos);
     fctx_set_text_em_height(fctx, minutes_font, font_size);
-    fctx_draw_string(fctx, time_date_minutes, minutes_font, GTextAlignmentLeft, FTextAnchorTop);
+    fctx_draw_string(fctx, time_date_minutes, minutes_font, GTextAlignmentLeft, FTextAnchorMiddle);
     fctx_end_fill(fctx);
   } else {
     // if only one font center all
@@ -189,35 +187,20 @@ static void update_clock_and_date_area_layer(Layer *l, GContext* ctx, FContext* 
     strncat(time, ":" , 2);
     strncat(time, time_date_minutes, sizeof(time_date_minutes));
 
+    // draw combined time centered vertically
     time_pos.x = INT_TO_FIXED(h_middle - 2);
-    time_pos.y = INT_TO_FIXED(3 * v_padding + v_adjust);
+    time_pos.y = INT_TO_FIXED(fullscreen_bounds.size.h / 2 + v_adjust);
     fctx_begin_fill(fctx);
     fctx_set_offset(fctx, time_pos);
     fctx_set_text_em_height(fctx, colon_font, font_size);
-    fctx_draw_string(fctx, time, colon_font, GTextAlignmentCenter, FTextAnchorTop);
+    fctx_draw_string(fctx, time, colon_font, GTextAlignmentCenter, FTextAnchorMiddle);
     fctx_end_fill(fctx);
   }
 
-  char time_date_currentDate[21];
-
-  strncpy(time_date_currentDate, globalSettings.languageDayNames[time_date_currentDayName], sizeof(globalSettings.languageDayNames[time_date_currentDayName]));
-  strncat(time_date_currentDate, " " , 2);
-  strncat(time_date_currentDate, time_date_currentDayNum, sizeof(time_date_currentDayNum));
-  strncat(time_date_currentDate, " " , 2);
-  strncat(time_date_currentDate, globalSettings.languageMonthNames[time_date_currentMonth], sizeof(globalSettings.languageMonthNames[time_date_currentMonth]));
-
-  // draw date
-  graphics_draw_text(ctx,
-                     time_date_currentDate,
-                     date_font,
-                     GRect(0, fullscreen_bounds.size.h / 2 - 11 + v_adjust, fullscreen_bounds.size.w, 30),
-                     GTextOverflowModeFill,
-                     GTextAlignmentCenter,
-                     NULL);
 }
 
 #else
-
+static void update_one_line_clock_area_layer(Layer *l, GContext* ctx, FContext* fctx) __attribute__((unused));
 static void update_one_line_clock_area_layer(Layer *l, GContext* ctx, FContext* fctx) {
   // check layer bounds
   GRect fullscreen_bounds = layer_get_bounds(l);
@@ -290,21 +273,52 @@ static void update_one_line_clock_area_layer(Layer *l, GContext* ctx, FContext* 
 #endif
 
 static void update_clock_area_layer(Layer *l, GContext* ctx) {
-  // initialize FCTX, the fancy 3rd party drawing library that all the cool kids use
+  // Uniform centered time (HH:MM) for all platforms
   FContext fctx;
-
   fctx_init_context(&fctx, ctx);
   fctx_set_fill_color(&fctx, globalSettings.timeColor);
 
-  if(globalSettings.sidebarLocation == BOTTOM || globalSettings.sidebarLocation == TOP) {
-#ifdef PBL_ROUND
-      update_one_line_clock_area_layer(l, ctx, &fctx);
-#else
-      update_clock_and_date_area_layer(l, ctx, &fctx);
-#endif // PBL_ROUND
-  } else {
-      update_original_clock_area_layer(l, ctx, &fctx);
+  GRect bounds = layer_get_unobstructed_bounds(l);
+  int max_text_width = bounds.size.w - 4;
+  if(max_text_width < 0) {
+    max_text_width = bounds.size.w;
   }
+
+  int font_size = bounds.size.h / 2;
+  if(font_size < 4) {
+    font_size = 4;
+  }
+
+  char time_str[6];
+  snprintf(time_str, sizeof(time_str), "%s:%s", time_date_hours, time_date_minutes);
+
+  fctx_set_text_em_height(&fctx, colon_font, font_size);
+  fixed_t text_width = fctx_string_width(&fctx, time_str, colon_font);
+  int text_width_px = FIXED_TO_INT(text_width + FIXED_POINT_SCALE - 1);
+
+  while(text_width_px > max_text_width && font_size > 1) {
+    font_size--;
+    fctx_set_text_em_height(&fctx, colon_font, font_size);
+    text_width = fctx_string_width(&fctx, time_str, colon_font);
+    text_width_px = FIXED_TO_INT(text_width + FIXED_POINT_SCALE - 1);
+  }
+
+  int32_t center_y = bounds.origin.y + bounds.size.h / 2;
+  int32_t center_offset_px = 0;
+  if(colon_font && colon_font->units_per_em > 0) {
+    int32_t offset = ((int32_t)colon_font->ascent + (int32_t)colon_font->descent) / 2;
+    center_offset_px = (offset * font_size) / colon_font->units_per_em;
+  }
+  FPoint pos = {
+    .x = INT_TO_FIXED(bounds.origin.x + bounds.size.w / 2),
+    .y = INT_TO_FIXED(center_y + center_offset_px)
+  };
+
+  fctx_begin_fill(&fctx);
+  fctx_set_offset(&fctx, pos);
+  fctx_set_text_em_height(&fctx, colon_font, font_size);
+  fctx_draw_string(&fctx, time_str, colon_font, GTextAlignmentCenter, FTextAnchorBaseline);
+  fctx_end_fill(&fctx);
 
   fctx_deinit_context(&fctx);
 }
@@ -366,11 +380,11 @@ void ClockArea_update_fonts(void) {
 
     switch(globalSettings.clockFontId) {
       case FONT_SETTING_DEFAULT:
-          avenir = ffont_create_from_resource(RESOURCE_ID_AVENIR_REGULAR_FFONT);
-
-          hours_font = avenir;
-          minutes_font = avenir;
-          colon_font = avenir;
+          // Use bold font for default time display
+          avenir_bold = ffont_create_from_resource(RESOURCE_ID_AVENIR_BOLD_FFONT);
+          hours_font = avenir_bold;
+          minutes_font = avenir_bold;
+          colon_font = avenir_bold;
         break;
       case FONT_SETTING_BOLD:
           avenir_bold = ffont_create_from_resource(RESOURCE_ID_AVENIR_BOLD_FFONT);
